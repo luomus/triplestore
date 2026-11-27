@@ -148,6 +148,9 @@ public class LoginUtil  {
 
 	public ResponseData processPost(HttpServletRequest req, SessionHandler session, ResponseData responseData) throws Exception {
 		String lajiAuthToken = req.getParameter("token");
+		if (!given(lajiAuthToken)) {
+			return responseData.setRedirectLocation(config.baseURL());
+		}
 		responseData.setViewName("login");
 		setLajiAuthLinks("", responseData);
 		AuthenticationResult authentication = authenticateViaLajiAuthentication(lajiAuthToken);
@@ -197,9 +200,9 @@ public class LoginUtil  {
 			return authenticationResultFromLajiAuth(authorizationInfo, token);
 		} catch (Exception e) {
 			if (authorizationInfo != null) {
-				errorReporter.report("Erroreous LajiAuth login for " + Utils.debugS(token, objectMapper.writeValueAsString(authorizationInfo)), e);
+				errorReporter.report("Erroreous LajiAuth login " + objectMapper.writeValueAsString(authorizationInfo), e);
 			} else {
-				errorReporter.report("Unsuccesful LajiAuth login for " + token, e);
+				errorReporter.report("Unsuccesful LajiAuth login", e);
 			}
 			AuthenticationResult authenticationResult = new AuthenticationResult(false);
 			authenticationResult.setErrorMessage(e.getMessage());
