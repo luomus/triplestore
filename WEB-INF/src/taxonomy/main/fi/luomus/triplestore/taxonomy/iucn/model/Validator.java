@@ -486,6 +486,7 @@ public class Validator {
 		map.put(Qname.of("MKV.habitatSpecificTypeCA"), habitats("M", "V", "T", "I"));
 		map.put(Qname.of("MKV.habitatSpecificTypeRA"), habitats("K"));
 		map.put(Qname.of("MKV.habitatSpecificTypeLK"), habitats("V"));
+		map.put(Qname.of("MKV.habitatSpecificTypeRV"), habitats("V"));
 		map.put(Qname.of("MKV.habitatSpecificTypeKA"), habitats("K", "T"));
 		map.put(Qname.of("MKV.habitatSpecificTypeKE"), habitats("K", "T"));
 		return map;
