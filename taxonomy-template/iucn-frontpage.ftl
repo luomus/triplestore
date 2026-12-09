@@ -5,8 +5,7 @@
 
 <ul>
 <li> <a href="${staticURL}/IUCN-käyttöohje-2026-10.pdf" target="_blank">Käyttöohje</a> </li>
-<li> <a href="${staticURL}/Elinympäristöluokkien_tulkintaohje_v1_1.pdf" target="_blank">Vanha elinympäristöluokkien tulkintaohje </a> </li>
-<li> Elinympäristöluokkien tulkintaohje (Päivitetty versio tulossa 2026) </li>
+<li> <a href="${staticURL}/Elinympäristöluokkien_tulkintaohje_v2_6.pdf" target="_blank">Elinympäristöluokkien tulkintaohje 1.12.2026</a> </li>
 <li> <a href="https://laji.fi/map" target="_blank">Laji.fi/map</a> - Arviointialueiden rajat, koordinaattien selvitys, pinta-alojen laskenta</li>
 <li>Karttatyökalu - Esiintymisalueen koko/AOO; Levinneisyysalueen koko/EOO (Tulossa 2026 tai 2027)</p>
 </ul>
