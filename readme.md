@@ -271,6 +271,8 @@ DwURL = https://../taxon-use
 
 #Used by IUCN editor
 TaxonomyAPIURL = .. api/taxa
+TaxonomyAPIToken = xxx
+
 MapTool_Secret = 32 bytes 
 MapTool_URL = https..
 

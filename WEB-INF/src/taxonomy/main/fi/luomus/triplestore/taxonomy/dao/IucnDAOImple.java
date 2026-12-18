@@ -16,6 +16,9 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import org.apache.http.client.methods.HttpGet;
+import org.apache.http.client.methods.HttpPost;
+import org.apache.http.entity.ContentType;
+import org.apache.http.entity.StringEntity;
 
 import fi.luomus.commons.config.Config;
 import fi.luomus.commons.containers.Area;
@@ -56,7 +59,6 @@ public class IucnDAOImple implements IucnDAO {
 
 	private static final String TRUE = "true";
 	private static final int PAGE_SIZE_TAXON_LIST = 30000;
-	private static final String INFORMAL_GROUP_FILTERS = "informalGroupFilters";
 	private static final String INCLUDE_HIDDEN = "includeHidden";
 	private static final Set<String> DEV_LIMITED_TO_INFORMAL_GROUPS = Utils.set("MVL.301", "MVL.1");
 	private static final String SORT_ORDER = "sortOrder";
@@ -67,13 +69,13 @@ public class IucnDAOImple implements IucnDAO {
 
 	private static final String SCHEMA = TriplestoreDAOConst.SCHEMA;
 
-	private static final String EDIT_HISTORY_SQL = "" + 
-			" SELECT 	notesliteral.RESOURCELITERAL, userqname.RESOURCENAME " + 
-			" FROM 		"+SCHEMA+".rdf_statement_history notes " + 
-			" JOIN		"+SCHEMA+".rdf_resource notesliteral ON (notes.objectfk = notesliteral.resourceid) " + 
-			" JOIN		"+SCHEMA+".rdf_resource userqname ON (notes.userfk = userqname.resourceid) " + 
-			" WHERE		notes.SUBJECTFK = (select resourceid from "+SCHEMA+".rdf_resource where resourcename = ?) " + 
-			" AND		notes.predicatefk = (select resourceid from "+SCHEMA+".rdf_resource where resourcename = '"+Evaluation.EDIT_NOTES+"') " + 
+	private static final String EDIT_HISTORY_SQL = "" +
+			" SELECT 	notesliteral.RESOURCELITERAL, userqname.RESOURCENAME " +
+			" FROM 		"+SCHEMA+".rdf_statement_history notes " +
+			" JOIN		"+SCHEMA+".rdf_resource notesliteral ON (notes.objectfk = notesliteral.resourceid) " +
+			" JOIN		"+SCHEMA+".rdf_resource userqname ON (notes.userfk = userqname.resourceid) " +
+			" WHERE		notes.SUBJECTFK = (select resourceid from "+SCHEMA+".rdf_resource where resourcename = ?) " +
+			" AND		notes.predicatefk = (select resourceid from "+SCHEMA+".rdf_resource where resourcename = '"+Evaluation.EDIT_NOTES+"') " +
 			" ORDER BY	notes.created DESC ";
 
 	private static final String ML_NAME = "ML.name";
@@ -82,7 +84,7 @@ public class IucnDAOImple implements IucnDAO {
 	private static final String AREA = "ML.area";
 	private static final String BIOTA_QNAME = "MX.37600";
 	private static final String ID = "id";
-	private static final String ONLY_FINNISH = "onlyFinnish";
+	private static final String ONLY_FINNISH = "finnish";
 	private static final String SELECTED_FIELDS = "selectedFields";
 	private static final String PAGE_SIZE = "pageSize";
 	private static final String PAGE = "page";
@@ -109,8 +111,8 @@ public class IucnDAOImple implements IucnDAO {
 		this.errorReporter = errorReporter;
 	}
 
-	private final SingleObjectCache<Map<String, Editors>> 
-	cachedGroupEditors = 
+	private final SingleObjectCache<Map<String, Editors>>
+	cachedGroupEditors =
 	new SingleObjectCache<>(
 			new CacheLoader<Map<String, Editors>>() {
 				@Override
@@ -145,8 +147,8 @@ public class IucnDAOImple implements IucnDAO {
 		cachedGroupEditors.invalidate();
 	}
 
-	private final SingleObjectCache<List<EvaluationYear>> 
-	evaluationYearsCache = 
+	private final SingleObjectCache<List<EvaluationYear>>
+	evaluationYearsCache =
 	new SingleObjectCache<>(
 			new CacheLoader<List<EvaluationYear>>() {
 				@Override
@@ -189,11 +191,15 @@ public class IucnDAOImple implements IucnDAO {
 	public List<String> loadSpeciesOfGroup(String groupQname) throws Exception {
 		HttpClientService client = null;
 		try {
-			client = new HttpClientService();
+			client = apiClient();
 			return loadSpeciesOfGroup(groupQname, client);
 		} finally {
 			if (client !=  null) client.close();
 		}
+	}
+
+	private HttpClientService apiClient() {
+		return new HttpClientService(config.get("TaxonomyAPIToken"), "1");
 	}
 
 	private List<String> loadSpeciesOfGroup(String groupQname, HttpClientService client) throws Exception {
@@ -202,14 +208,18 @@ public class IucnDAOImple implements IucnDAO {
 		List<String> speciesOfGroup = new ArrayList<>();
 		synchronized (LOCK) { // To prevent too many requests at once
 			URIBuilder uri = new URIBuilder(config.get("TaxonomyAPIURL") + "/" + BIOTA_QNAME + "/species")
-					.addParameter(ONLY_FINNISH, true)
 					.addParameter(INCLUDE_HIDDEN, true)
 					.addParameter(SELECTED_FIELDS, ID)
-					.addParameter(INFORMAL_GROUP_FILTERS, groupQname)
 					.addParameter(PAGE, "1")
 					.addParameter(PAGE_SIZE, PAGE_SIZE_TAXON_LIST);
+			JSONObject query = new JSONObject()
+					.setBoolean(ONLY_FINNISH, true)
+					.setString("informalTaxonGroups", groupQname);
+
 			while (true) {
-				JSONObject response = client.contentAsJson(new HttpGet(uri.getURI()));
+				HttpPost req = new HttpPost(uri.getURI());
+				req.setEntity(new StringEntity(query.toString(), ContentType.APPLICATION_JSON));
+				JSONObject response = client.contentAsJson(req);
 				if (!response.hasKey(RESULTS)) throw new RuntimeException("Failed to get species: " + uri.toString());
 				for (JSONObject species : response.getArray(RESULTS).iterateAsObject()) {
 					speciesOfGroup.add(getQname(species));
@@ -236,7 +246,7 @@ public class IucnDAOImple implements IucnDAO {
 
 		HttpClientService client = null;
 		try {
-			client = new HttpClientService();
+			client = apiClient();
 			List<String> species = getFinnishSpecies(taxonQname, client);
 			if (root.isFinnishSpecies()) {
 				species.add(root.getQname().toString());
@@ -297,7 +307,7 @@ public class IucnDAOImple implements IucnDAO {
 					initialEvaluationsLoaded = true;
 				}
 			}
-		}		
+		}
 	}
 
 	private void loadInitialEvaluations() throws Exception {
@@ -459,7 +469,7 @@ public class IucnDAOImple implements IucnDAO {
 				continue;
 			}
 			Occurrence occurrence = getOccurrence(occurrenceModel);
-			evaluation.addOccurrence(occurrence);			
+			evaluation.addOccurrence(occurrence);
 		}
 	}
 
@@ -507,7 +517,7 @@ public class IucnDAOImple implements IucnDAO {
 		return triplestoreDAO.getProperties(Evaluation.EVALUATION_CLASS);
 	}
 
-	private final SingleObjectCache<Map<String, Area>> cachedEvaluationAreas = 
+	private final SingleObjectCache<Map<String, Area>> cachedEvaluationAreas =
 			new SingleObjectCache<>(
 					new CacheLoader<Map<String, Area>>() {
 						@Override
@@ -603,7 +613,7 @@ public class IucnDAOImple implements IucnDAO {
 		Evaluation evaluation = from.getEvaluation(year);
 		Model model = evaluation.getModel();
 
-		Predicate evaluatedTaxonPredicate = Predicate.of(Evaluation.EVALUATED_TAXON); 
+		Predicate evaluatedTaxonPredicate = Predicate.of(Evaluation.EVALUATED_TAXON);
 		model.removeAll(evaluatedTaxonPredicate);
 		Statement s = new Statement(evaluatedTaxonPredicate, ObjectResource.of(toTaxonId));
 		model.addStatement(s);
